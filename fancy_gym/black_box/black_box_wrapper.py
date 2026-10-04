@@ -25,7 +25,6 @@ class BlackBoxWrapper(gym.ObservationWrapper):
                      Callable[[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int], bool]] = None,
                  reward_aggregation: Callable[[np.ndarray], float] = np.sum,
                  max_planning_times: int = np.inf,
-                 condition_on_desired: bool = False
                  ):
         """
         gym.Wrapper for leveraging a black box approach with a trajectory generator.
@@ -79,11 +78,6 @@ class BlackBoxWrapper(gym.ObservationWrapper):
         self.do_render = False
         self.verbose = verbose
 
-        # condition value
-        self.condition_on_desired = condition_on_desired
-        self.condition_pos = None
-        self.condition_vel = None
-
         self.max_planning_times = max_planning_times
         self.plan_steps = 0
 
@@ -120,11 +114,8 @@ class BlackBoxWrapper(gym.ObservationWrapper):
         init_time = np.array(
             0 if not self.do_replanning else self.current_traj_steps * self.dt)
 
-        condition_pos = self.condition_pos if self.condition_pos is not None else self.env.unwrapped.current_pos
-        condition_vel = self.condition_vel if self.condition_vel is not None else self.env.unwrapped.current_vel
-
         self.traj_gen.set_initial_conditions(
-            init_time, condition_pos, condition_vel)
+            init_time, self.env.unwrapped.current_pos, self.env.unwrapped.current_vel)
         self.traj_gen.set_duration(duration, self.dt)
 
         if condition is not None:
@@ -234,11 +225,6 @@ class BlackBoxWrapper(gym.ObservationWrapper):
 
 
             if terminated or truncated or (self.replanning_schedule(self.env.unwrapped.current_pos, self.env.unwrapped.current_vel, obs, c_action, t + 1 + self.current_traj_steps) and self.plan_steps < self.max_planning_times):
-
-                if self.condition_on_desired:
-                    self.condition_pos = pos
-                    self.condition_vel = vel
-
                 break
 
         infos.update({k: v[:t + 1] for k, v in infos.items()})
@@ -263,8 +249,6 @@ class BlackBoxWrapper(gym.ObservationWrapper):
         self.current_traj_steps = 0
         self.plan_steps = 0
         self.traj_gen.reset()
-        self.condition_pos = None
-        self.condition_vel = None
         if isinstance(self.tracking_controller, MPCController):
             self.tracking_controller.flush()
         return super(BlackBoxWrapper, self).reset(seed=seed, options=options)
