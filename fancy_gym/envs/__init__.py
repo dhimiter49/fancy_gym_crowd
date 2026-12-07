@@ -15,6 +15,8 @@ from .classic_control.crowd_navigation.crowd_navigation_static import CrowdNavig
 from .classic_control.crowd_navigation.l_shape_env import LShapeCrowdNavigationEnv
 from .classic_control.crowd_navigation.navigation import NavigationEnv
 from .classic_control.crowd_navigation.crowd_navigation_orca import CrowdNavigationORCAEnv
+from .classic_control.crowd_navigation.crowd_navigation_orca_multi import \
+    CrowdNavigationORCAMultiEnv
 from .classic_control.crowd_navigation.crowd_navigation_sfm import CrowdNavigationSFMEnv
 from .classic_control.crowd_navigation import (
     MPWrapper_Crowd,
@@ -111,6 +113,63 @@ register(
     max_episode_steps=140,
     kwargs={
         "n_crowd": 6,
+        "width": 14,
+        "height": 14,
+        "velocity_control": True,
+        "interceptor_percentage": 2,
+        "lidar_rays": 40,
+        "lidar_vel": True,
+        "lidar_max": 5,
+        "intrinsic_rew": True,
+    }
+)
+
+# Crowd that is (partly) made up of the trained agent itself. Every policy driven
+# crowd member is an independent instance of the ego agent task, use
+# fancy_gym.envs.classic_control.crowd_navigation.multi_agent_vec_env to sample
+# all of them in parallel.
+# All controlled agents (ego agent and policy driven crowd members) are controlled by
+# raw, step based actions, therefore no movement primitive variants are registered.
+register(
+    id='fancy/CrowdNavigationORCAMulti-v0',
+    entry_point=CrowdNavigationORCAMultiEnv,
+    mp_wrapper=MPWrapper_Crowd,
+    add_mp_types=[],
+    max_episode_steps=140,
+    kwargs={
+        "n_crowd": 6,
+        "n_policy_crowd": 3,
+        "width": 14,
+        "height": 14,
+        "interceptor_percentage": 2,
+    }
+)
+
+register(
+    id='fancy/CrowdNavigationORCAMultiVel-v0',
+    entry_point=CrowdNavigationORCAMultiEnv,
+    mp_wrapper=MPWrapper_Crowd_Vel,
+    add_mp_types=[],
+    max_episode_steps=140,
+    kwargs={
+        "n_crowd": 6,
+        "n_policy_crowd": 3,
+        "width": 14,
+        "height": 14,
+        "velocity_control": True,
+        "interceptor_percentage": 2,
+    }
+)
+
+register(
+    id='fancy/CrowdNavigationORCAMultiLiDARVel-v0',
+    entry_point=CrowdNavigationORCAMultiEnv,
+    mp_wrapper=MPWrapper_Crowd_Vel,
+    # add_mp_types=[],
+    max_episode_steps=140,
+    kwargs={
+        "n_crowd": 6,
+        "n_policy_crowd": 3,
         "width": 14,
         "height": 14,
         "velocity_control": True,

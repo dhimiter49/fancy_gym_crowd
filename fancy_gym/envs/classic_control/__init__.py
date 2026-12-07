@@ -5,3 +5,4 @@ from .crowd_navigation.crowd_navigation import CrowdNavigationEnv
 from .crowd_navigation.crowd_navigation_static import CrowdNavigationStaticEnv
 from .crowd_navigation.navigation import NavigationEnv
 from .crowd_navigation.l_shape_env import LShapeCrowdNavigationEnv
+from .crowd_navigation.crowd_navigation_orca_multi import CrowdNavigationORCAMultiEnv
