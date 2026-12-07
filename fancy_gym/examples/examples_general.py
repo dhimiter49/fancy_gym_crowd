@@ -5,7 +5,6 @@ from matplotlib import pyplot as plt
 import numpy as np
 
 import fancy_gym
-from manual_control import ManualControl
 
 def plot_rewards(rewards: list):
     cumulative_rewards = [sum(rewards[:i+1]) for i in range(len(rewards))]
@@ -24,7 +23,7 @@ def plot_rewards(rewards: list):
     plt.tight_layout()
     plt.show()
 
-def example_general(env_id="Pendulum-v1", seed=1, iterations=1000, render=True, manual_control=False, plot=False):
+def example_general(env_id="Pendulum-v1", seed=1, iterations=1000, render=True, plot=False):
     """
     Example for running any env in the step based setting.
     This also includes DMC environments when leveraging our custom make_env function.
@@ -45,13 +44,9 @@ def example_general(env_id="Pendulum-v1", seed=1, iterations=1000, render=True, 
     print("Observation shape: ", env.observation_space.shape)
     print("Action shape: ", env.action_space.shape)
 
-    manual_controller = ManualControl(env.action_space.shape) if manual_control else None
 
     for i in range(iterations):
-        if manual_control:
-            action = manual_controller.action
-        else:
-            action = env.action_space.sample()
+        action = env.action_space.sample()
 
         obs, reward, terminated, truncated, info = env.step(action)
         rewards += reward
@@ -111,7 +106,7 @@ def example_async(env_id="fancy/HoleReacher-v0", n_cpu=4, seed=int('533D', 16), 
 
 def main(render = True):
     # Basic gym task
-    example_general("fancy/CrowdNavigationStatic-v0", seed=10, iterations=2000, render=render, manual_control=False, plot=False)
+    example_general("fancy/CrowdNavigationORCAMultiLiDARVel-v0", seed=10, iterations=2000, render=render, plot=False)
 
     # Vectorized multiprocessing environments
     # example_async(env_id="HoleReacher-v0", n_cpu=2, seed=int('533D', 16), n_samples=2 * 200)
