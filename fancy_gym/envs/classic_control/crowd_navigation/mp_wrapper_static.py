@@ -105,7 +105,7 @@ class MPWrapper_CrowdStatic_Vel(MPWrapper_CrowdStatic):
             # 'duration': 10.
         }
     }
-    mpc_config = {
+    mpc_control = {
         'phase_generator_kwargs': {
             'tau': 10.,  # self._dt * max_episode_steps
         },
@@ -138,4 +138,4 @@ class MPWrapper_CrowdStatic_Vel(MPWrapper_CrowdStatic):
             # 'duration': (21 + 10) * 0.1  # should be at least replan + MPC horizon
         }
     }
-    mp_config = {'ProDMP': velocity_control}
+    mp_config = {'ProDMP': mpc_control}
