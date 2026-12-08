@@ -86,38 +86,56 @@ class MPWrapper_CrowdStatic(RawInterfaceWrapper):
 
 
 class MPWrapper_CrowdStatic_Vel(MPWrapper_CrowdStatic):
-    mp_config = {
-        'ProDMP': {
-            'phase_generator_kwargs': {
-                'tau': 10.,  # self._dt * max_episode_steps
-            },
-            'controller_kwargs': {
-                'controller_type': 'mpc',
-                'mpc_type': 'velocity_control',
-                'horizon': 20,  # 2 sec to stop (1 extra step is current step)
-                'dt': 0.1,
-                'physical_space': 0.4,
-                'const_dist_crowd': 0.81001,
-                'agent_max_vel': 1.,
-                'agent_max_acc': 10.,
-                'crowd_max_vel': 1.5,
-                'crowd_max_acc': 10.,
-                'stability_coeff': 1.5,
-                # 'uncertainty': 'dist',
-                # 'horizon_tries': 3,
-            },
-            'trajectory_generator_kwargs': {
-                'weights_scale': 1,
-                'goal_scale': 32,
-            },
-            'basis_generator_kwargs': {
-                'num_basis': 3,
-            },
-            'black_box_kwargs': {
-                # one second for dt of 0.1
-                'replanning_schedule': lambda pos, vel, obs, action, t: t % REPLAN_STATIC\
-                == 0,
-                # 'duration': (21 + 10) * 0.1  # should be at least replan + MPC horizon
-            }
+    velocity_control = {
+        'phase_generator_kwargs': {
+            'tau': 10.,
         },
+        'controller_kwargs': {
+            'controller_type': 'velocity',
+        },
+        'trajectory_generator_kwargs': {
+            'weights_scale': 1,
+            'goal_scale': 4,
+        },
+        'basis_generator_kwargs': {
+            'num_basis': 4,
+        },
+        'black_box_kwargs': {
+            'replanning_schedule': lambda pos, vel, obs, action, t: t % REPLAN_MOVING == 0
+            # 'duration': 10.
+        }
     }
+    mpc_config = {
+        'phase_generator_kwargs': {
+            'tau': 10.,  # self._dt * max_episode_steps
+        },
+        'controller_kwargs': {
+            'controller_type': 'mpc',
+            'mpc_type': 'velocity_control',
+            'horizon': 20,  # 2 sec to stop (1 extra step is current step)
+            'dt': 0.1,
+            'physical_space': 0.4,
+            'const_dist_crowd': 0.81001,
+            'agent_max_vel': 1.,
+            'agent_max_acc': 10.,
+            'crowd_max_vel': 1.5,
+            'crowd_max_acc': 10.,
+            'stability_coeff': 1.5,
+            # 'uncertainty': 'dist',
+            # 'horizon_tries': 3,
+        },
+        'trajectory_generator_kwargs': {
+            'weights_scale': 1,
+            'goal_scale': 32,
+        },
+        'basis_generator_kwargs': {
+            'num_basis': 3,
+        },
+        'black_box_kwargs': {
+            # one second for dt of 0.1
+            'replanning_schedule': lambda pos, vel, obs, action, t: t % REPLAN_STATIC\
+            == 0,
+            # 'duration': (21 + 10) * 0.1  # should be at least replan + MPC horizon
+        }
+    }
+    mp_config = {'ProDMP': velocity_control}
