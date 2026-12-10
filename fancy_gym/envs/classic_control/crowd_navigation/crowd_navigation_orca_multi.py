@@ -132,6 +132,10 @@ class CrowdNavigationORCAMultiEnv(CrowdNavigationORCAEnv):
         )
         self._reset_controlled_state()
 
+    def set_num_crowd(self, n_crowd: int):
+        super().set_num_crowd(n_crowd)
+        self.SOCIAL_SPACE = self.SOCIAL_SPACE[:self.n_members]
+
     # ------------------------------------------------------------------ #
     # Roles: which crowd members are driven by the policy
     # ------------------------------------------------------------------ #
