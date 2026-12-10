@@ -4,3 +4,5 @@ from .mp_wrapper_nav import MPWrapper_Navigation
 from .mp_wrapper_static import MPWrapper_CrowdStatic
 from .mp_wrapper_nav import MPWrapper_Navigation_Vel
 from .mp_wrapper_static import MPWrapper_CrowdStatic_Vel
+from .crowd_navigation_orca_multi import CrowdNavigationORCAMultiEnv
+from .multi_agent_vec_env import CrowdNavigationMultiAgentVecEnv, make_multi_agent_vec_env
