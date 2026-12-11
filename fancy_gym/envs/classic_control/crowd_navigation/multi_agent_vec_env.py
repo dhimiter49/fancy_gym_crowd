@@ -34,6 +34,16 @@ defined by the world (``1 + n_policy_crowd``) and not by the number of
 environment copies. ``n_training_samples`` keeps its usual meaning (samples per
 sample source), so the number of samples per iteration grows by the number of
 policy driven agents.
+
+Movement primitive policies (``fancy_ProDMP/CrowdNavigationORCAMultiVel-v0``, ...)
+output movement primitive parameters instead of raw actions. For those use
+:class:`fancy_gym.envs.classic_control.crowd_navigation.mp_multi_agent_vec_env.MPMultiAgentCrowdVecEnv`,
+which decodes the parameters with one movement primitive instance per agent::
+
+    from fancy_gym.envs.classic_control.crowd_navigation.mp_multi_agent_vec_env import (
+        MPMultiAgentCrowdVecEnv
+    )
+    vec_env_fun = MPMultiAgentCrowdVecEnv
 """
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
@@ -69,9 +79,13 @@ except ImportError:  # pragma: no cover - minimal duck typed fallback
 
 def _unwrap_env(env: gym.Env) -> gym.Env:
     """Remove every gym wrapper to get to the crowd navigation world."""
-    while isinstance(env, gym.Wrapper):
-        env = env.env
-    return env
+    node = env
+    for _ in range(64):
+        child = getattr(node, "env", None)
+        if child is None:
+            return node
+        node = child
+    return node
 
 
 class CrowdNavigationMultiAgentVecEnv(_BaseVecEnv):
@@ -188,13 +202,54 @@ class CrowdNavigationMultiAgentVecEnv(_BaseVecEnv):
         self._episode_returns = np.zeros(self.num_envs)
         self._episode_lengths = np.zeros(self.num_envs, dtype=int)
         self._t_start = time.time()
-        self._last_observations = self.buf_obs.copy()
         self.world_episode_end = False
         self.reset_active_history()
+        self._on_world_reset()
+        self.buf_obs = self._format_observations(self.buf_obs)
+        self._last_observations = self.buf_obs.copy()
         return self.buf_obs.copy()
 
     def step_async(self, actions: np.ndarray):
         self.actions = np.asarray(actions, dtype=np.float64)
+
+    # ------------------------------------------------------------------ #
+    # Hooks for derived environments
+    # ------------------------------------------------------------------ #
+    def _world_actions(self, actions: np.ndarray) -> np.ndarray:
+        """Map the action batch of the vector env to the world's raw commands.
+
+        For the step based environments the policy action *is* the raw action of the
+        controlled agent, so the batch is passed through unchanged. Derived vector
+        envs decode a different action space here, e.g. movement primitive
+        parameters that are turned into per agent velocity commands
+        (see :class:`MPMultiAgentCrowdVecEnv`).
+        """
+        return actions
+
+    def _format_observation(
+        self, agent_idx: int, observation: np.ndarray
+    ) -> np.ndarray:
+        """Adapt the observation of one agent, e.g. to add a time feature.
+
+        The raw world returns the step based observation of the multi agent format.
+        Derived vector envs can append features here that the wrapped single agent
+        environment provides, see :class:`MPMultiAgentCrowdVecEnv` and its
+        ``TimeAwareObservation`` feature.
+        """
+        return observation
+
+    def _format_observations(self, observations: np.ndarray) -> np.ndarray:
+        """Apply :meth:`_format_observation` to a batch of observations."""
+        return np.stack([
+            self._format_observation(i, observations[i])
+            for i in range(self.num_envs)
+        ]).astype(np.asarray(observations).dtype)
+
+    def _on_agent_reset(self, agent_idx: int) -> None:
+        """Called whenever agent ``agent_idx`` starts a new sub-episode."""
+
+    def _on_world_reset(self) -> None:
+        """Called whenever the whole world starts a new episode."""
 
     def step_wait(
         self
@@ -205,8 +260,9 @@ class CrowdNavigationMultiAgentVecEnv(_BaseVecEnv):
         actions = actions.reshape(self.num_envs, -1)
 
         observations, rewards, terminated, truncated, step_infos = self.env.step_multi(
-            actions
+            self._world_actions(actions)
         )
+        observations = self._format_observations(observations)
         # time limit of every agent's own sub-episode, only for agents that still
         # run their sub-episode
         if self.max_episode_steps is not None:
@@ -248,12 +304,17 @@ class CrowdNavigationMultiAgentVecEnv(_BaseVecEnv):
                 if self.agent_reset_mode == "immediate":
                     # standard vec env behaviour: the finished agent immediately
                     # starts a new sub-episode at a new position
-                    self.buf_obs[i] = self.env.respawn_agent(i)
+                    self._on_agent_reset(i)
+                    self.buf_obs[i] = self._format_observation(
+                        i, self.env.respawn_agent(i)
+                    )
                     info["respawned"] = True
                 else:
                     # the agent stops acting and keeps its position, the world and
                     # all other agents continue
-                    self.buf_obs[i] = self.env.freeze_agent(i)
+                    self.buf_obs[i] = self._format_observation(
+                        i, self.env.freeze_agent(i)
+                    )
                     info["respawned"] = False
             else:
                 self.buf_obs[i] = observations[i]
@@ -264,7 +325,8 @@ class CrowdNavigationMultiAgentVecEnv(_BaseVecEnv):
         self.world_episode_end = False
         if self.agent_reset_mode != "immediate" and self.env.n_active == 0:
             self.world_episode_end = True
-            self.buf_obs = self.env.respawn_all()
+            self._on_world_reset()
+            self.buf_obs = self._format_observations(self.env.respawn_all())
             self.world_episodes += 1
             for info in infos:
                 info["world_episode_end"] = True
