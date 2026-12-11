@@ -301,7 +301,9 @@ class CrowdNavigationEnv(BaseCrowdNavigationEnv):
             # Goal distance
             dg_old = np.linalg.norm(self._last_agent_pos - self._goal_pos)
             dg_diff = dg_old - dg
-            Rg = self.Cg * np.sign(dg_diff) * dg_diff ** 2
+            vel_penalty = (self.AGENT_MAX_VEL * self._dt - np.abs(dg_diff)) *\
+                np.linalg.norm(self._agent_vel) * 2
+            Rg = self.Cg * np.sign(dg_diff) * dg_diff ** 2 + vel_penalty
 
         if self._is_collided:
             Rc = self.COLLISION_REWARD
