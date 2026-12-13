@@ -119,12 +119,16 @@ class CrowdNavigationStaticEnv(BaseCrowdNavigationEnv):
 
     def _get_reward(self, action: np.ndarray):
         dg = np.linalg.norm(self._agent_pos - self._goal_pos)
+        vel_penalty = 0.
         if self._goal_reached:
             Rg = self.Tc
         else:
             dg_old = np.linalg.norm(self._last_agent_pos - self._goal_pos)
             dg_diff = dg_old - dg
-            Rg = self.Cg * np.sign(dg_diff) * dg_diff ** 2
+            dist_moved = np.linalg.norm(self._agent_pos - self._last_agent_pos)
+            wasted_dist = max(0., dist_moved - dg_diff)
+            vel_penalty = -self.Cv * wasted_dist
+            Rg = self.Cg * np.sign(dg_diff) * dg_diff ** 2 + vel_penalty
 
         if self._is_collided:
             Rc = self.COLLISION_REWARD
@@ -150,7 +154,9 @@ class CrowdNavigationStaticEnv(BaseCrowdNavigationEnv):
         )
 
         reward = Rg + Rc + Rw
-        return reward, dict(goal=Rg, collision=Rc, wall=Rw)
+        return reward, dict(
+            goal=Rg, collision=Rc, wall=Rw, vel_penalty=vel_penalty
+        )
 
 
     def _get_intrinsic_reward(self):
