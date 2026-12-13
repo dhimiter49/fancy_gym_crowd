@@ -98,6 +98,7 @@ class BaseCrowdNavigationEnv(gym.Env):
         self.Cg = -self.COLLISION_REWARD / (self.AGENT_MAX_VEL * self._dt) ** 2 /\
             self.MAX_EPISODE_STEPS
         self.Tc = -self.COLLISION_REWARD
+        self.Cv = 0.1
         self.Ci = -2. if hasattr(self, "const_vel") and self.const_vel else -5.
         self.Cc *= 2
 
@@ -367,6 +368,8 @@ class BaseCrowdNavigationEnv(gym.Env):
             ) = self._start_env_vars()
         self._reset_steps += 1
         self._steps = 0
+        self._last_agent_pos = self._agent_pos.copy()
+        self._last_crowd_poss = self._crowd_poss.copy()
         self.exec_traj = [self._agent_pos]
         self.exec_actions = []
         self._goal_reached = False
