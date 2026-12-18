@@ -52,6 +52,23 @@ from fancy_gym.envs.classic_control.crowd_navigation.dynamics import (
     gen_mat_vc_acc_vel
 )
 
+# JAX is optional. Register the adapter and its MP variants only when it is
+# installed; importing fancy_gym without JAX must continue to work.
+try:
+    from .classic_control.crowd_nav_jax.gym_env import CrowdNavJaxEnv
+    from .classic_control.crowd_nav_jax.mp_wrapper import (
+        MPWrapper_CrowdJax,
+        MPWrapper_CrowdJax_Vel,
+        MPWrapper_CrowdJaxStatic,
+        MPWrapper_CrowdJaxStatic_Vel,
+        MPWrapper_CrowdJaxMulti,
+        MPWrapper_CrowdJaxMulti_Vel,
+    )
+except ModuleNotFoundError as exc:
+    if exc.name is None or exc.name.split('.')[0] not in ('jax', 'jaxlib'):
+        raise
+    CrowdNavJaxEnv = None
+
 # Classic Control
 # Simple Reacher
 register(
@@ -725,6 +742,68 @@ register(
         "velocity_control": True,
     }
 )
+
+# JAX crowd navigation. Only verified ProMP/DMP variants are registered.
+# ProDMP is blocked by the existing custom MPC constructor (also for legacy
+# crowd envs); multi-agent MPC additionally needs a per-agent interface.
+if CrowdNavJaxEnv is not None:
+    _jax_crowd_variants = [
+        (
+            'Const', 'const', MPWrapper_CrowdJax, 100,
+            ['ProMP', 'DMP'],
+            {'n_crowd': 6, 'width': 20, 'height': 8, 'interceptor_percentage': 2},
+        ),
+        (
+            'ConstVel', 'const', MPWrapper_CrowdJax_Vel, 100,
+            ['ProMP', 'DMP'],
+            {
+                'n_crowd': 6, 'width': 20, 'height': 8,
+                'interceptor_percentage': 2, 'velocity_control': True,
+            },
+        ),
+        (
+            'Static', 'static', MPWrapper_CrowdJaxStatic, 160,
+            ['ProMP', 'DMP'],
+            {'n_crowd': 4, 'width': 16, 'height': 16, 'interceptor_percentage': 2},
+        ),
+        (
+            'StaticVel', 'static', MPWrapper_CrowdJaxStatic_Vel, 160,
+            ['ProMP', 'DMP'],
+            {
+                'n_crowd': 4, 'width': 16, 'height': 16,
+                'interceptor_percentage': 2, 'velocity_control': True,
+            },
+        ),
+        (
+            'Inter', 'multi', MPWrapper_CrowdJaxMulti, 100,
+            ['ProMP', 'DMP'],
+            {
+                'n_agents': 8, 'n_crowd': 0, 'width': 16, 'height': 16,
+                'interceptor_percentage': 2,
+            },
+        ),
+        (
+            'InterVel', 'multi', MPWrapper_CrowdJaxMulti_Vel, 100,
+            ['ProMP', 'DMP'],
+            {
+                'n_agents': 8, 'n_crowd': 0, 'width': 16, 'height': 16,
+                'interceptor_percentage': 2, 'velocity_control': True,
+            },
+        ),
+    ]
+    for _suffix, _mode, _wrapper, _max_steps, _mp_types, _kwargs in _jax_crowd_variants:
+        register(
+            id=f'fancy/CrowdNavigationJax{_suffix}-v0',
+            entry_point=CrowdNavJaxEnv,
+            mp_wrapper=_wrapper,
+            max_episode_steps=_max_steps,
+            add_mp_types=_mp_types,
+            kwargs={
+                'mode': _mode,
+                'max_episode_steps': _max_steps,
+                **_kwargs,
+            },
+        )
 
 register(
     id='fancy/LongSimpleReacher-v0',
